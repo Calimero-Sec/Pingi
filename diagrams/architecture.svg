@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333" />
+    </marker>
+    <style>
+      .box { fill:#f7f9fc; stroke:#2b2f33; stroke-width:1.6; rx:8; }
+      .edge { fill:#fff8e1; stroke:#c68f00; stroke-width:1.5; rx:8 }
+      .backend { fill:#e8f5e9; stroke:#2e7d32; stroke-width:1.6; rx:8 }
+      .small { font: 14px 'Segoe UI', Arial; fill:#222 }
+      .title { font: 16px 'Segoe UI Semibold', Arial; fill:#111 }
+      .label { font: 13px 'Segoe UI', Arial; fill:#333 }
+      .line { stroke:#333; stroke-width:1.4; marker-end:url(#arrow); }
+    </style>
+  </defs>
+
+  <!-- User PC / Client -->
+  <g transform="translate(40,40)">
+    <rect class="box" x="0" y="0" width="420" height="300"/>
+    <text x="18" y="28" class="title">Pingi Client — User PC (Windows)</text>
+    <text x="18" y="58" class="small">• UI (WPF / WinUI)</text>
+    <text x="18" y="80" class="small">• Virtual Adapter (Wintun)</text>
+    <text x="18" y="102" class="small">• Multipath Engine (FEC, scheduler)</text>
+    <text x="18" y="124" class="small">• Connection Manager (auth, region selection)</text>
+    <text x="18" y="146" class="small">• Game Detection Module (Steam/Epic/GOG)</text>
+    <text x="18" y="168" class="small">• System Tray + Onboarding</text>
+    <text x="18" y="190" class="small">• Secure Update & License</text>
+    <rect x="260" y="210" width="140" height="64" rx="6" fill="#ffffff" stroke="#888"/>
+    <text x="274" y="244" class="label">Selected Game</text>
+    <text x="274" y="262" class="label">Region | Connect</text>
+  </g>
+
+  <!-- Tunnels -->
+  <g>
+    <line class="line" x1="460" y1="190" x2="650" y2="190" />
+    <text x="520" y="175" class="label">Encrypted UDP tunnels (DTLS / WireGuard-like)</text>
+    <text x="520" y="193" class="label">Multipath: Path A / Path B / Path C</text>
+  </g>
+
+  <!-- Edge Regions cluster -->
+  <g>
+    <rect class="edge" x="670" y="40" width="300" height="240"/>
+    <text x="690" y="66" class="title">Pingi Edge — Region (e.g., EU-West)</text>
+    <text x="690" y="94" class="small">• UDP Tunnel Endpoint</text>
+    <text x="690" y="116" class="small">• Ingress / Egress</text>
+    <text x="690" y="138" class="small">• Metrics Exporter</text>
+    <text x="690" y="160" class="small">• Per-client Session State</text>
+    <text x="690" y="182" class="small">• Rate-limits & DDoS filters</text>
+  </g>
+
+  <g>
+    <rect class="edge" x="1020" y="40" width="300" height="240"/>
+    <text x="1040" y="66" class="title">Pingi Edge — Region (e.g., NA-East)</text>
+    <text x="1040" y="94" class="small">• UDP Tunnel Endpoint</text>
+    <text x="1040" y="116" class="small">• Inter-edge Routing</text>
+    <text x="1040" y="138" class="small">• Peering to Origin Game Servers</text>
+  </g>
+
+  <!-- Game server / Internet -->
+  <g>
+    <rect x="1020" y="300" width="300" height="90" rx="8" fill="#ffffff" stroke="#666"/>
+    <text x="1040" y="330" class="title">Origin Game Servers / CDN</text>
+    <text x="1040" y="350" class="small">• Public game endpoints</text>
+  </g>
+
+  <!-- Control Plane / Backend -->
+  <g>
+    <rect class="backend" x="670" y="340" width="650" height="360"/>
+    <text x="690" y="372" class="title">Control Plane & Backend</text>
+    <text x="690" y="398" class="small">• Auth & Subscription API (Stripe)</text>
+    <text x="690" y="420" class="small">• License Service (JWT / revocation)</text>
+    <text x="690" y="442" class="small">• Affiliate & Referral Service</text>
+    <text x="690" y="464" class="small">• Telemetry Ingest (Prometheus / Timescale)</text>
+    <text x="690" y="486" class="small">• Admin Dashboard</text>
+
+    <rect x="920" y="520" width="200" height="56" rx="6" fill="#ffffff" stroke="#999"/>
+    <text x="936" y="552" class="label">Postgres / Redis</text>
+
+    <rect x="690" y="520" width="200" height="56" rx="6" fill="#ffffff" stroke="#999"/>
+    <text x="706" y="552" class="label">Metrics Storage (Timescale)</text>
+
+    <rect x="1140" y="520" width="160" height="56" rx="6" fill="#ffffff" stroke="#999"/>
+    <text x="1156" y="552" class="label">Payments (Stripe)</text>
+  </g>
+
+  <!-- Arrows: Edge -> Backend -->
+  <line class="line" x1="820" y1="280" x2="820" y2="340" />
+  <line class="line" x1="1170" y1="280" x2="1170" y2="340" />
+
+  <!-- Notes / Legend -->
+  <g>
+    <rect x="40" y="360" width="540" height="210" rx="8" fill="#ffffff" stroke="#cfcfcf"/>
+    <text x="56" y="388" class="title">Design Notes</text>
+    <text x="56" y="410" class="small">• Use Wintun virtual adapter on Windows for capture & routing.</text>
+    <text x="56" y="432" class="small">• Data plane: UDP encrypted tunnels (ChaCha20-Poly1305 / AES-GCM).</text>
+    <text x="56" y="454" class="small">• Multipath: parallel tunnels + FEC + adaptive scheduler.</text>
+    <text x="56" y="476" class="small">• Edges are stateless for easy autoscaling; control plane holds auth & billing.</text>
+    <text x="56" y="498" class="small">• Telemetry drives route scoring and automated region selection.</text>
+  </g>
+
+  <!-- Footer -->
+  <text x="40" y="850" class="small">Generated: Pingi architecture diagram — components & data flows</text>
+
+</svg>
