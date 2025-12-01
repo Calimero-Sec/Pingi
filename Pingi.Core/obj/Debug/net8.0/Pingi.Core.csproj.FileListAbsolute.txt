@@ -1,0 +1,11 @@
+E:\pingi\Pingi.Core\bin\Debug\net8.0\Pingi.Core.deps.json
+E:\pingi\Pingi.Core\bin\Debug\net8.0\Pingi.Core.dll
+E:\pingi\Pingi.Core\bin\Debug\net8.0\Pingi.Core.pdb
+E:\pingi\Pingi.Core\obj\Debug\net8.0\Pingi.Core.GeneratedMSBuildEditorConfig.editorconfig
+E:\pingi\Pingi.Core\obj\Debug\net8.0\Pingi.Core.AssemblyInfoInputs.cache
+E:\pingi\Pingi.Core\obj\Debug\net8.0\Pingi.Core.AssemblyInfo.cs
+E:\pingi\Pingi.Core\obj\Debug\net8.0\Pingi.Core.csproj.CoreCompileInputs.cache
+E:\pingi\Pingi.Core\obj\Debug\net8.0\Pingi.Core.dll
+E:\pingi\Pingi.Core\obj\Debug\net8.0\refint\Pingi.Core.dll
+E:\pingi\Pingi.Core\obj\Debug\net8.0\Pingi.Core.pdb
+E:\pingi\Pingi.Core\obj\Debug\net8.0\ref\Pingi.Core.dll

@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "dgSpecHash": "x5apyAFzibo=",
+  "success": true,
+  "projectFilePath": "E:\\pingi\\Pingi.Client\\Pingi.Client.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\gtcal\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.22\\microsoft.netcore.app.ref.8.0.22.nupkg.sha512",
+    "C:\\Users\\gtcal\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.22\\microsoft.windowsdesktop.app.ref.8.0.22.nupkg.sha512",
+    "C:\\Users\\gtcal\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.22\\microsoft.aspnetcore.app.ref.8.0.22.nupkg.sha512",
+    "C:\\Users\\gtcal\\.nuget\\packages\\microsoft.netcore.app.host.win-x64\\8.0.22\\microsoft.netcore.app.host.win-x64.8.0.22.nupkg.sha512"
+  ],
+  "logs": []
+}
