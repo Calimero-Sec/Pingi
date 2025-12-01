@@ -1,0 +1,62 @@
+<Window x:Class="Pingi.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Pingi" Height="720" Width="1100">
+  <Window.Resources>
+    <ResourceDictionary>
+      <SolidColorBrush x:Key="WindowBg" Color="#0f1720"/>
+      <SolidColorBrush x:Key="PanelBg" Color="#0b1220"/>
+      <Style TargetType="Button">
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Background" Value="#1b8cff"/>
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+      </Style>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Grid Background="{StaticResource WindowBg}">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="300" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <StackPanel Grid.Column="0" Background="{StaticResource PanelBg}">
+      <TextBlock Text="Games" FontSize="18" Margin="12" Foreground="#dbeaf8"/>
+      <ListBox x:Name="GamesList" Margin="8" />
+      <Button Content="Add Game" Margin="8" Click="OnAddGame"/>
+    </StackPanel>
+
+    <StackPanel Grid.Column="1" Margin="16">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <ToggleButton x:Name="DarkModeToggle" Content="Dark" Margin="4"/>
+        <Button Content="Settings" Margin="4"/>
+      </StackPanel>
+
+      <TextBlock x:Name="SelectedGameName" FontSize="20" Margin="6" Foreground="#eaf6ff"/>
+      <ComboBox x:Name="RegionCombo" Margin="6" Width="220"/>
+      <Button x:Name="ConnectBtn" Content="Connect" Width="240" Height="60" Margin="6"/>
+
+      <Border Margin="8" Padding="8" Background="#071828" CornerRadius="6">
+        <StackPanel>
+          <TextBlock Text="Active Route Ping:" Foreground="#9fb8d9"/>
+          <TextBlock x:Name="ActivePing" FontSize="18" Foreground="#ffffff"/>
+          <TextBlock Text="Loss / Jitter:" Foreground="#9fb8d9"/>
+          <TextBlock x:Name="LossJitter" Foreground="#ffffff"/>
+        </StackPanel>
+      </Border>
+
+      <Expander Header="Advanced Settings" IsExpanded="False">
+        <StackPanel>
+          <CheckBox Content="Enable FEC"/>
+          <CheckBox Content="Duplicate critical packets"/>
+          <TextBlock Text="Probe interval (ms)"/>
+          <Slider Minimum="50" Maximum="2000" Value="250"/>
+        </StackPanel>
+      </Expander>
+    </StackPanel>
+  </Grid>
+</Window>

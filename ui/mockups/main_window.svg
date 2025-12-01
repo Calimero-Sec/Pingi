@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+  <rect x="0" y="0" width="1200" height="700" fill="#0f1720"/>
+  <rect x="28" y="28" width="360" height="644" rx="10" fill="#0b1220" stroke="#253040"/>
+  <text x="46" y="62" fill="#e6eef6" font-family="Segoe UI" font-size="20">Games</text>
+  <rect x="420" y="28" width="752" height="644" rx="10" fill="#0b1220" stroke="#253040"/>
+  <text x="440" y="62" fill="#e6eef6" font-family="Segoe UI" font-size="20">Connection</text>
+  <g transform="translate(440,92)">
+    <rect x="0" y="0" width="660" height="120" rx="8" fill="#081018" stroke="#334156"/>
+    <text x="16" y="36" fill="#9fb8d9" font-size="18">Selected Game: <tspan fill="#ffffff">Valorant</tspan></text>
+    <text x="16" y="66" fill="#9fb8d9" font-size="14">Region: Auto (Best) — Active Route: EU-West</text>
+    <rect x="480" y="16" width="140" height="64" rx="8" fill="#1b8cff"/>
+    <text x="512" y="56" fill="#ffffff" font-size="18">Connect</text>
+  </g>
+  <g transform="translate(440,228)">
+    <rect x="0" y="0" width="660" height="320" rx="8" fill="#071018" stroke="#2c3b4a"/>
+    <text x="16" y="30" fill="#9fb8d9" font-size="14">Live Metrics</text>
+    <text x="16" y="60" fill="#ffffff" font-size="24">Ping: <tspan fill="#1bd97d">34 ms</tspan></text>
+    <text x="16" y="92" fill="#ffffff" font-size="14">Loss: 0.2%  Jitter: 3 ms</text>
+    <rect x="16" y="120" width="624" height="160" rx="6" fill="#071828"/>
+    <text x="24" y="140" fill="#8fb0d6" font-size="12">[realtime ping/route sparkline placeholder]</text>
+  </g>
+  <text x="46" y="450" fill="#bcd3ea" font-size="13">Tip: Toggle Advanced Settings for protocol options and FEC.</text>
+</svg>
