@@ -30,9 +30,11 @@ jobs:
           gofmt -l backend/edge | tee gofmt.out
           if [ -s gofmt.out ]; then echo "gofmt found files needing formatting:"; cat gofmt.out; exit 1; fi
           $(go env GOPATH)/bin/golangci-lint run ./backend/edge/...
-      - name: Run dotnet format (verify)
+      - name: Ensure dotnet-format tool
         run: |
-          dotnet format --verify-no-changes || (echo "dotnet format failed"; exit 1)
+          dotnet tool install -g dotnet-format --version 6.* || echo "dotnet-format already installed"
+          $env:Path += ";$env:USERPROFILE\.dotnet\tools"
+          dotnet format --verify-no-changes || (Write-Error "dotnet format failed"; exit 1)
       - name: Check Go and .NET
         run: |
           go version

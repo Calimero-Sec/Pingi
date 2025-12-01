@@ -39,10 +39,16 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Zip artifacts
+        run: |
+          cd artifacts || exit 0
+          zip -r ../artifacts.zip . || (echo "zip failed"; exit 1)
+          cd -
+
       - name: Upload release assets
         uses: actions/upload-release-asset@v1
         with:
           upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./artifacts
-          asset_name: artifacts.zip
+          asset_path: ./artifacts.zip
+          asset_name: artifacts-${{ github.ref_name }}.zip
           asset_content_type: application/zip
