@@ -26,6 +26,9 @@ var (
 var (
     totalPackets uint64
     totalBytes   uint64
+    handshakeSuccess uint64
+    handshakeFail    uint64
+    replayDrops      uint64
     // map client addr -> session
     sessions = struct{
         m map[string]*Session
@@ -35,7 +38,10 @@ var (
 
 type Session struct {
     key       []byte
-    lastNonce uint64
+    // lastCounter is the highest seen counter; bitmap tracks recent received counters
+    lastCounter uint64
+    bitmap      uint64
+    lastSeen    time.Time
 }
 
 func hkdfExtractExpand(salt, ikm, info []byte, length int) []byte {
@@ -101,6 +107,12 @@ func main() {
         fmt.Fprintf(w, "pingi_packets_total %d\n", atomic.LoadUint64(&totalPackets))
         fmt.Fprintf(w, "# HELP pingi_bytes_total Total bytes processed\n")
         fmt.Fprintf(w, "pingi_bytes_total %d\n", atomic.LoadUint64(&totalBytes))
+        fmt.Fprintf(w, "# HELP pingi_handshake_success Total successful handshakes\n")
+        fmt.Fprintf(w, "pingi_handshake_success %d\n", atomic.LoadUint64(&handshakeSuccess))
+        fmt.Fprintf(w, "# HELP pingi_handshake_fail Total failed handshakes\n")
+        fmt.Fprintf(w, "pingi_handshake_fail %d\n", atomic.LoadUint64(&handshakeFail))
+        fmt.Fprintf(w, "# HELP pingi_replay_drops Total replayed/dropped packets\n")
+        fmt.Fprintf(w, "pingi_replay_drops %d\n", atomic.LoadUint64(&replayDrops))
     })
 
     go func() {
@@ -108,6 +120,23 @@ func main() {
         log.Printf("Metrics HTTP server listening on %s", haddr)
         if err := http.ListenAndServe(haddr, nil); err != nil {
             log.Fatalf("http server failed: %v", err)
+        }
+    }()
+
+    // session cleanup goroutine: purge sessions not seen for expiry duration
+    go func() {
+        ticker := time.NewTicker(1 * time.Minute)
+        defer ticker.Stop()
+        expiry := 5 * time.Minute
+        for range ticker.C {
+            now := time.Now()
+            sessions.Lock()
+            for k, s := range sessions.m {
+                if now.Sub(s.lastSeen) > expiry {
+                    delete(sessions.m, k)
+                }
+            }
+            sessions.Unlock()
         }
     }()
 
@@ -129,7 +158,7 @@ func main() {
             continue
         }
 
-        // If client sent an initiator public key (32 bytes)
+            // If client sent an initiator public key (32 bytes)
         if n == 32 {
             clientPub := make([]byte, 32)
             copy(clientPub, buf[:32])
@@ -145,9 +174,10 @@ func main() {
 
             // store session
             sessions.Lock()
-            sessions.m[raddr.String()] = &Session{ key: key, lastNonce: 0 }
+            sessions.m[raddr.String()] = &Session{ key: key, lastCounter: 0, bitmap: 0, lastSeen: time.Now() }
             sessions.Unlock()
 
+            atomic.AddUint64(&handshakeSuccess, 1)
             if _, err := pc.WriteTo([]byte("OK"), raddr); err != nil {
                 log.Printf("failed to send OK: %v", err)
             }
@@ -176,11 +206,43 @@ func main() {
             // enforce sliding-window replay protection: nonce first 8 bytes are little-endian counter
             ctr := binary.LittleEndian.Uint64(nonce[:8])
             const window = uint64(64)
-            // if packet is too old (older than lastNonce - window) reject
-            if s.lastNonce > ctr && (s.lastNonce-ctr) > window {
-                pc.WriteTo([]byte("REPLAY"), addr)
-                return
+            sessions.Lock()
+            // refresh lastSeen
+            s.lastSeen = time.Now()
+            // if packet is newer than lastCounter
+            if ctr > s.lastCounter {
+                shift := ctr - s.lastCounter
+                if shift >= 64 {
+                    // too big jump; reset bitmap
+                    s.bitmap = 0
+                } else {
+                    s.bitmap = s.bitmap << shift
+                }
+                // set LSB for this received packet
+                s.bitmap |= 1
+                s.lastCounter = ctr
+            } else {
+                // packet is older or within window
+                diff := s.lastCounter - ctr
+                if diff >= window {
+                    // too old
+                    sessions.Unlock()
+                    atomic.AddUint64(&replayDrops, 1)
+                    pc.WriteTo([]byte("REPLAY"), addr)
+                    return
+                }
+                // check bit at position diff
+                if (s.bitmap>>diff)&1 == 1 {
+                    // duplicate
+                    sessions.Unlock()
+                    atomic.AddUint64(&replayDrops, 1)
+                    pc.WriteTo([]byte("REPLAY"), addr)
+                    return
+                }
+                // mark bit
+                s.bitmap |= (1 << diff)
             }
+            sessions.Unlock()
 
             aead, err := chacha20poly1305.NewX(s.key)
             if err != nil {
@@ -195,12 +257,7 @@ func main() {
                 return
             }
 
-            // update last nonce (only advance)
-            sessions.Lock()
-            if ctr > s.lastNonce {
-                s.lastNonce = ctr
-            }
-            sessions.Unlock()
+            // lastSeen already updated and bitmap/lastCounter updated under lock
 
             // echo: re-seal plaintext with same key
             outNonce := make([]byte, 12)
