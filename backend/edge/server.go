@@ -1,10 +1,10 @@
 package main
 
 import (
-    "crypto/rand"
-    "crypto/rsa"
-    "crypto/x509"
-    "encoding/pem"
+    "crypto/hmac"
+    crand "crypto/rand"
+    "crypto/sha256"
+    "encoding/binary"
     "flag"
     "fmt"
     "log"
@@ -13,25 +13,78 @@ import (
     "sync"
     "sync/atomic"
     "time"
+
+    "golang.org/x/crypto/chacha20poly1305"
+    "golang.org/x/crypto/curve25519"
 )
 
 var (
-    udpPort = flag.Int("udp", 50000, "UDP port to listen on")
+    udpPort  = flag.Int("udp", 50000, "UDP port to listen on")
     httpPort = flag.Int("http", 8080, "HTTP metrics port")
 )
 
 var (
     totalPackets uint64
-    totalBytes uint64
-    // map client addr -> has session key established
+    totalBytes   uint64
+    // map client addr -> session
     sessions = struct{
-        m map[string][]byte
+        m map[string]*Session
         sync.RWMutex
-    }{ m: make(map[string][]byte) }
+    }{ m: make(map[string]*Session) }
 )
+
+type Session struct {
+    key       []byte
+    lastNonce uint64
+}
+
+func hkdfExtractExpand(salt, ikm, info []byte, length int) []byte {
+    if salt == nil {
+        salt = make([]byte, sha256.Size)
+    }
+    mac := hmac.New(sha256.New, salt)
+    mac.Write(ikm)
+    prk := mac.Sum(nil)
+
+    okm := make([]byte, length)
+    var t []byte
+    counter := byte(1)
+    written := 0
+    for written < length {
+        mac2 := hmac.New(sha256.New, prk)
+        mac2.Write(t)
+        mac2.Write(info)
+        mac2.Write([]byte{counter})
+        t = mac2.Sum(nil)
+        toCopy := len(t)
+        if toCopy > length-written {
+            toCopy = length - written
+        }
+        copy(okm[written:], t[:toCopy])
+        written += toCopy
+        counter++
+    }
+    return okm
+}
 
 func main() {
     flag.Parse()
+
+    // generate ephemeral X25519 keypair (responder)
+    priv := make([]byte, 32)
+    if _, err := crand.Read(priv); err != nil {
+        log.Fatalf("failed to generate server key: %v", err)
+    }
+    // clamp private scalar per RFC7748
+    priv[0] &= 248
+    priv[31] &= 127
+    priv[31] |= 64
+    var basepoint [32]byte
+    basepoint[0] = 9
+    serverPub, err := curve25519.X25519(priv, basepoint[:])
+    if err != nil {
+        log.Fatalf("failed to compute server public key: %v", err)
+    }
 
     addr := fmt.Sprintf(":%d", *udpPort)
     pc, err := net.ListenPacket("udp", addr)
@@ -39,7 +92,7 @@ func main() {
         log.Fatalf("failed to listen on UDP %s: %v", addr, err)
     }
     defer pc.Close()
-    log.Printf("UDP echo server listening on %s", addr)
+    log.Printf("UDP X25519 handshake server listening on %s", addr)
 
     // start metrics HTTP server
     http.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
@@ -68,40 +121,98 @@ func main() {
         atomic.AddUint64(&totalPackets, 1)
         atomic.AddUint64(&totalBytes, uint64(n))
 
-        // handle handshake messages
+        // handshake: client asks for server pub by sending GETPUB
         if n >= 6 && string(buf[:6]) == "GETPUB" {
-            // return public key DER
-            pubDer := x509.MarshalPKCS1PublicKey(&priv.PublicKey)
-            if _, err := pc.WriteTo(pubDer, raddr); err != nil {
+            if _, err := pc.WriteTo(serverPub, raddr); err != nil {
                 log.Printf("failed to send pubkey: %v", err)
             }
             continue
         }
 
-        if n >= 3 && string(buf[:3]) == "KEY" {
-            // encrypted key follows
-            encrypted := make([]byte, n-3)
-            copy(encrypted, buf[3:n])
-            key, err := rsa.DecryptOAEP(nil, rand.Reader, priv, encrypted, nil)
+        // If client sent an initiator public key (32 bytes)
+        if n == 32 {
+            clientPub := make([]byte, 32)
+            copy(clientPub, buf[:32])
+            shared, err := curve25519.X25519(priv, clientPub)
             if err != nil {
-                log.Printf("failed to decrypt session key: %v", err)
-                // respond with error
+                log.Printf("curve25519 agreement failed: %v", err)
                 pc.WriteTo([]byte("ERR"), raddr)
                 continue
             }
-            // store session key by client address
+
+            // derive key via HKDF-SHA256
+            key := hkdfExtractExpand(nil, shared, []byte("pingu-session"), 32)
+
+            // store session
             sessions.Lock()
-            sessions.m[raddr.String()] = key
+            sessions.m[raddr.String()] = &Session{ key: key, lastNonce: 0 }
             sessions.Unlock()
-            pc.WriteTo([]byte("OK"), raddr)
+
+            if _, err := pc.WriteTo([]byte("OK"), raddr); err != nil {
+                log.Printf("failed to send OK: %v", err)
+            }
             continue
         }
 
-        // For other packets: if a session exists for this client, just echo back the payload
+        // For other packets: if a session exists for this client, attempt to decrypt and echo back
         go func(data []byte, size int, addr net.Addr) {
-            // simulate small processing delay
-            time.Sleep(5 * time.Millisecond)
-            if _, err := pc.WriteTo(data[:size], addr); err != nil {
+            sessions.RLock()
+            s := sessions.m[addr.String()]
+            sessions.RUnlock()
+            if s == nil {
+                // no session; ignore or respond with ERR
+                pc.WriteTo([]byte("NOSESSION"), addr)
+                return
+            }
+
+            if size < 28 {
+                pc.WriteTo([]byte("TOOSHORT"), addr)
+                return
+            }
+            nonce := data[:12]
+            tag := data[12:28]
+            cipher := data[28:size]
+
+            // enforce simple replay protection: nonce first 8 bytes are little-endian counter
+            ctr := binary.LittleEndian.Uint64(nonce[:8])
+            if ctr <= s.lastNonce {
+                pc.WriteTo([]byte("REPLAY"), addr)
+                return
+            }
+
+            aead, err := chacha20poly1305.NewX(s.key)
+            if err != nil {
+                log.Printf("failed to create aead: %v", err)
+                return
+            }
+            // chacha20poly1305.Open expects ciphertext+tag
+            ct := append(cipher, tag...)
+            plain, err := aead.Open(nil, nonce, ct, nil)
+            if err != nil {
+                pc.WriteTo([]byte("BADAEAD"), addr)
+                return
+            }
+
+            // update last nonce
+            sessions.Lock()
+            s.lastNonce = ctr
+            sessions.Unlock()
+
+            // echo: re-seal plaintext with same key
+            outNonce := make([]byte, 12)
+            binary.LittleEndian.PutUint64(outNonce[:8], s.lastNonce)
+            // rest zero
+            outAead, _ := chacha20poly1305.NewX(s.key)
+            outCt := outAead.Seal(nil, outNonce, plain, nil)
+            // outCt = ciphertext||tag
+            outCipher := outCt[:len(outCt)-16]
+            outTag := outCt[len(outCt)-16:]
+            outBuf := make([]byte, 12+16+len(outCipher))
+            copy(outBuf[0:12], outNonce)
+            copy(outBuf[12:28], outTag)
+            copy(outBuf[28:], outCipher)
+
+            if _, err := pc.WriteTo(outBuf, addr); err != nil {
                 log.Printf("write error: %v", err)
             }
         }(append([]byte(nil), buf[:n]...), n, raddr)
