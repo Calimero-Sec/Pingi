@@ -173,9 +173,11 @@ func main() {
             tag := data[12:28]
             cipher := data[28:size]
 
-            // enforce simple replay protection: nonce first 8 bytes are little-endian counter
+            // enforce sliding-window replay protection: nonce first 8 bytes are little-endian counter
             ctr := binary.LittleEndian.Uint64(nonce[:8])
-            if ctr <= s.lastNonce {
+            const window = uint64(64)
+            // if packet is too old (older than lastNonce - window) reject
+            if s.lastNonce > ctr && (s.lastNonce-ctr) > window {
                 pc.WriteTo([]byte("REPLAY"), addr)
                 return
             }
@@ -193,9 +195,11 @@ func main() {
                 return
             }
 
-            // update last nonce
+            // update last nonce (only advance)
             sessions.Lock()
-            s.lastNonce = ctr
+            if ctr > s.lastNonce {
+                s.lastNonce = ctr
+            }
             sessions.Unlock()
 
             // echo: re-seal plaintext with same key
