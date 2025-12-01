@@ -1,0 +1,127 @@
+openapi: 3.0.3
+info:
+  title: Pingi Control Plane API
+  version: 0.1.0
+  description: Control-plane APIs for auth, endpoint discovery, telemetry ingest, and license checks.
+servers:
+  - url: https://api.pingi.example.com/v1
+
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate user and return session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  expires_in:
+                    type: integer
+
+  /endpoints:
+    get:
+      summary: List available edge endpoints for region selection
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: region
+          schema:
+            type: string
+          description: Optional region filter (e.g., eu-west)
+      responses:
+        '200':
+          description: A list of edge endpoints
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  region:
+                    type: string
+                  endpoints:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        host:
+                          type: string
+                        port:
+                          type: integer
+
+  /telemetry/ingest:
+    post:
+      summary: Ingest aggregated telemetry from clients (metrics, anonymized)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                client_id:
+                  type: string
+                session_id:
+                  type: string
+                metrics:
+                  type: object
+                  description: Aggregated metrics payload (rtt/loss/jitter)
+      responses:
+        '204':
+          description: Accepted
+
+  /license/validate:
+    post:
+      summary: Validate license or trial status for a user/device
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                device_hash:
+                  type: string
+      responses:
+        '200':
+          description: License status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                  expires_at:
+                    type: string
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
