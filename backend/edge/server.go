@@ -1,11 +1,16 @@
 package main
 
 import (
+    "crypto/rand"
+    "crypto/rsa"
+    "crypto/x509"
+    "encoding/pem"
     "flag"
     "fmt"
     "log"
     "net"
     "net/http"
+    "sync"
     "sync/atomic"
     "time"
 )
@@ -18,6 +23,11 @@ var (
 var (
     totalPackets uint64
     totalBytes uint64
+    // map client addr -> has session key established
+    sessions = struct{
+        m map[string][]byte
+        sync.RWMutex
+    }{ m: make(map[string][]byte) }
 )
 
 func main() {
@@ -58,7 +68,36 @@ func main() {
         atomic.AddUint64(&totalPackets, 1)
         atomic.AddUint64(&totalBytes, uint64(n))
 
-        // simple echo — send payload back to sender
+        // handle handshake messages
+        if n >= 6 && string(buf[:6]) == "GETPUB" {
+            // return public key DER
+            pubDer := x509.MarshalPKCS1PublicKey(&priv.PublicKey)
+            if _, err := pc.WriteTo(pubDer, raddr); err != nil {
+                log.Printf("failed to send pubkey: %v", err)
+            }
+            continue
+        }
+
+        if n >= 3 && string(buf[:3]) == "KEY" {
+            // encrypted key follows
+            encrypted := make([]byte, n-3)
+            copy(encrypted, buf[3:n])
+            key, err := rsa.DecryptOAEP(nil, rand.Reader, priv, encrypted, nil)
+            if err != nil {
+                log.Printf("failed to decrypt session key: %v", err)
+                // respond with error
+                pc.WriteTo([]byte("ERR"), raddr)
+                continue
+            }
+            // store session key by client address
+            sessions.Lock()
+            sessions.m[raddr.String()] = key
+            sessions.Unlock()
+            pc.WriteTo([]byte("OK"), raddr)
+            continue
+        }
+
+        // For other packets: if a session exists for this client, just echo back the payload
         go func(data []byte, size int, addr net.Addr) {
             // simulate small processing delay
             time.Sleep(5 * time.Millisecond)
