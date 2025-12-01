@@ -19,6 +19,20 @@ jobs:
         uses: actions/setup-go@v4
         with:
           go-version: '1.21'
+      - name: Install golangci-lint
+        run: |
+          go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.59.0
+          echo "GOBIN: $(go env GOPATH)/bin"
+          export PATH=$(go env GOPATH)/bin:$PATH
+      - name: Run gofmt and golangci-lint
+        run: |
+          set -e
+          gofmt -l backend/edge | tee gofmt.out
+          if [ -s gofmt.out ]; then echo "gofmt found files needing formatting:"; cat gofmt.out; exit 1; fi
+          $(go env GOPATH)/bin/golangci-lint run ./backend/edge/...
+      - name: Run dotnet format (verify)
+        run: |
+          dotnet format --verify-no-changes || (echo "dotnet format failed"; exit 1)
       - name: Check Go and .NET
         run: |
           go version

@@ -1,0 +1,48 @@
+name: Build and publish release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v3
+        with:
+          dotnet-version: '8.0.x'
+      - name: Setup Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.21'
+      - name: Build .NET packages
+        run: |
+          dotnet restore
+          dotnet pack Pingi.Core -c Release -o artifacts
+          dotnet pack Pingi.Client -c Release -o artifacts
+      - name: Build Go edge binary
+        run: |
+          pushd backend/edge
+          GOOS=linux GOARCH=amd64 go build -o ../../artifacts/pingi-edge-linux
+          GOOS=windows GOARCH=amd64 go build -o ../../artifacts/pingi-edge.exe
+          popd
+      - name: Create GitHub Release
+        id: create_release
+        uses: actions/create-release@v1
+        with:
+          tag_name: ${{ github.ref_name }}
+          release_name: Release ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload release assets
+        uses: actions/upload-release-asset@v1
+        with:
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: ./artifacts
+          asset_name: artifacts.zip
+          asset_content_type: application/zip
